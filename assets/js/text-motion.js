@@ -152,9 +152,18 @@
 		document.addEventListener('cni:site-ready', ready);
 	}
 	function scheduleCharacter(element, instance, trigger, offset) {
+		var play = instance.play;
+		if (trigger === 'site-ready') {
+			function failOpen() { instance.complete(); }
+			document.addEventListener('cni:character-boot-expired', failOpen, { once: true });
+			play = function () {
+				document.removeEventListener('cni:character-boot-expired', failOpen);
+				instance.play();
+			};
+		}
 		window.requestAnimationFrame(function () { window.requestAnimationFrame(function () {
 			if (trigger === 'immediate') instance.play();
-			else if (trigger === 'site-ready') onCharacterReady(instance.play);
+			else if (trigger === 'site-ready') onCharacterReady(play);
 			else if (trigger === 'auto') {
 				var ready = function () {
 					var rect = element.getBoundingClientRect();
@@ -301,9 +310,15 @@
 	function initElement(element) {
 		if (element.cniTextMotionInstance) return;
 		if (element.dataset.cniTextMode === 'character') {
+			if (element.dataset.cniTrigger === 'site-ready' && window.cniCharacterBootExpired) return;
 			if (isMobile(element) && element.dataset.cniMobile !== 'true') return;
 			var instance = characterInstance(element, { effect: element.dataset.cniTextEffect, duration: element.dataset.cniTextDuration, interval: element.dataset.cniTextInterval, delay: element.dataset.cniDelay });
-			if (!instance) return; element.cniTextMotionInstance = instance; scheduleCharacter(element, instance, element.dataset.cniTrigger || 'auto', integer(element.dataset.cniOffset, 12, 0, 50));
+			if (!instance) {
+				if (element.dataset.cniTrigger === 'site-ready') element.classList.add('cni-text-motion--complete');
+				return;
+			}
+			element.cniTextMotionInstance = instance;
+			scheduleCharacter(element, instance, element.dataset.cniTrigger || 'auto', integer(element.dataset.cniOffset, 12, 0, 50));
 		} else if (element.dataset.cniTextMode === 'marquee') {
 			var marquee = marqueeInstance(element, { direction: element.dataset.cniMarqueeDirection === 'right' ? 'right' : 'left', speed: integer(element.dataset.cniMarqueeSpeed, 50, 10, 200), gap: integer(element.dataset.cniMarqueeGap, 48, 0, 300), fade: element.dataset.cniMarqueeFade === 'true', pauseHover: element.dataset.cniMarqueePauseHover === 'true', mobile: element.dataset.cniMarqueeMobile === 'true' });
 			if (marquee) element.cniTextMotionInstance = marquee;

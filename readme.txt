@@ -3,7 +3,7 @@ Contributors: cni
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,10 @@ Effectごとの推奨値、Trigger、Once / Repeat、Mobile設定、Stagger、Ed
 3. 「設定 > CNI Motion」でPage Loaderを設定します。
 
 == Changelog ==
+= 1.1.3 =
+* Site Readyの文字アニメーションで、ローダーが表示されない再訪時にも再生前の完成状態が一瞬表示される問題を修正しました。
+* 文字アニメーションを初期化できない場合は、見出しを通常表示へ戻します。
+
 = 1.1.2 =
 * Custom CSSのEditor Preview状態と対象要素数を表示し、実用的なselector追加ボタンと拡大編集画面を追加しました。
 * ブロック選択を移動した後もCustom CSSのEditor Previewを維持するよう改善しました。

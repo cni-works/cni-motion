@@ -2,7 +2,7 @@
 namespace CNI\Motion;
 defined( 'ABSPATH' ) || exit;
 final class Assets {
-	public static function init(): void { add_action( 'wp_head', array( __CLASS__, 'early_loader_cover' ), -1000 ); add_action( 'wp_enqueue_scripts', array( __CLASS__, 'front' ) ); add_action( 'enqueue_block_assets', array( __CLASS__, 'block_editor_styles' ) ); add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'editor' ) ); add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin' ) ); }
+	public static function init(): void { add_action( 'wp_head', array( __CLASS__, 'early_character_state' ), -1000 ); add_action( 'wp_head', array( __CLASS__, 'early_loader_cover' ), -1000 ); add_action( 'wp_enqueue_scripts', array( __CLASS__, 'front' ) ); add_action( 'enqueue_block_assets', array( __CLASS__, 'block_editor_styles' ) ); add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'editor' ) ); add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin' ) ); }
 	private static function version( string $path ): string {
 		$file = CNI_MOTION_DIR . ltrim( $path, '/' );
 		$modified = is_file( $file ) ? filemtime( $file ) : false;
@@ -14,6 +14,35 @@ final class Assets {
 			'frequency'       => $settings['loader']['frequency'],
 			'backgroundColor' => $settings['loader']['backgroundColor'],
 			'reducedMotion'   => (bool) $settings['general']['reducedMotion'],
+		);
+	}
+	public static function early_character_state(): void {
+		if ( is_admin() ) return;
+		$settings = Settings::get();
+		if ( empty( $settings['general']['enabled'] ) ) return;
+
+		$selector = 'html.cni-character-booting [data-cni-text-mode=character][data-cni-trigger=site-ready]:not(.cni-text-motion--running,.cni-text-motion--complete)';
+		echo '<style id="cni-motion-early-character-css" data-noptimize="1" data-no-optimize="1">' .
+			$selector . '[data-cni-mobile=true]{opacity:0}' .
+			'@media not all and (max-width:' . absint( $settings['defaults']['breakpoint'] ) . 'px){' . $selector . '{opacity:0}}' .
+			'</style>';
+
+		$script = <<<'CHARACTER_JS'
+(function (window, document, respectReducedMotion) {
+	if (document.body || document.readyState !== 'loading') return;
+	if (respectReducedMotion && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+	var root = document.documentElement;
+	window.setTimeout(function () {
+		window.cniCharacterBootExpired = true;
+		root.classList.remove('cni-character-booting');
+		document.dispatchEvent(new CustomEvent('cni:character-boot-expired'));
+	}, 10000);
+	root.classList.add('cni-character-booting');
+})(window, document, %s);
+CHARACTER_JS;
+		wp_print_inline_script_tag(
+			sprintf( $script, wp_json_encode( (bool) $settings['general']['reducedMotion'] ) ),
+			array( 'id' => 'cni-motion-early-character-js', 'data-cfasync' => 'false', 'data-noptimize' => '1', 'data-no-optimize' => '1', 'data-no-defer' => '1', 'data-wpfc-render' => 'false' )
 		);
 	}
 	public static function early_loader_cover(): void {

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -52,11 +53,42 @@ test('character Site Ready starts at Loader reveal and retains the final Site Re
 	assert.match(runtime, /addEventListener\('cni:loader-reveal', ready\)/);
 	assert.match(runtime, /addEventListener\('cni:site-ready', ready\)/);
 	assert.match(runtime, /cniLoaderState === 'site-reveal'/);
-	assert.match(runtime, /else if \(trigger === 'site-ready'\) onCharacterReady\(instance\.play\)/);
+	assert.match(runtime, /else if \(trigger === 'site-ready'\) onCharacterReady\(play\)/);
 	const revealState = loaderRuntime.indexOf("setState('site-reveal')");
 	const revealEvent = loaderRuntime.indexOf("emit('cni:loader-reveal')", revealState);
 	const revealFinish = loaderRuntime.indexOf("finishReveal('transition-fallback')", revealEvent);
 	assert.ok(revealState > -1 && revealEvent > revealState && revealFinish > revealEvent);
+});
+
+test('early character gate is armed only before body paint and independently fails open', () => {
+	const assets = read('includes/class-assets.php');
+	const script = assets.match(/<<<'CHARACTER_JS'\r?\n([\s\S]+?)\r?\nCHARACTER_JS;/)[1];
+	assert.match(assets, /data-cni-text-mode=character\]\[data-cni-trigger=site-ready\]:not\(\.cni-text-motion--running,\.cni-text-motion--complete\)/);
+	assert.match(assets, /\[data-cni-mobile=true\]\{opacity:0\}/);
+	for (const options of [{}, {body: {}}, {reduced: true}]) {
+		const classes = new Set(), events = [], timers = [];
+		const document = {
+			body: options.body, readyState: 'loading',
+			documentElement: {classList: {add: value => classes.add(value), remove: value => classes.delete(value)}},
+			dispatchEvent: event => events.push(event.type),
+		};
+		const window = {matchMedia: () => ({matches: !!options.reduced}), setTimeout: (callback, delay) => timers.push({callback, delay})};
+		vm.runInNewContext(script.replace('%s', 'true'), {window, document, CustomEvent: class { constructor(type) { this.type = type; } }});
+		if (options.body || options.reduced) {
+			assert.equal(classes.size, 0);
+			assert.equal(timers.length, 0);
+		} else {
+			assert.ok(classes.has('cni-character-booting'));
+			assert.equal(timers[0].delay, 10000);
+			timers[0].callback();
+			assert.equal(classes.size, 0);
+			assert.equal(window.cniCharacterBootExpired, true);
+			assert.deepEqual(events, ['cni:character-boot-expired']);
+		}
+	}
+	assert.match(runtime, /addEventListener\('cni:character-boot-expired', failOpen/);
+	assert.match(runtime, /function failOpen\(\) \{ instance\.complete\(\); \}/);
+	assert.match(runtime, /cniTrigger === 'site-ready' && window\.cniCharacterBootExpired\) return/);
 });
 
 test('runtime contains no jQuery or scroll-wide DOM scan', () => {
